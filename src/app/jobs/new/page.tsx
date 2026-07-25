@@ -21,7 +21,7 @@ export default function NewJobPage() {
           添加岗位
         </h1>
         <p className="mt-3 text-slate-600">
-          记录岗位基本信息和招聘要求，当前版本使用本地 mock 数据。
+          记录岗位基本信息和招聘要求，保存后可在岗位收藏中心持续管理。
         </p>
       </div>
       <JobForm />
