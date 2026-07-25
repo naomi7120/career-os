@@ -1,17 +1,81 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { JobCard } from "@/components/jobs/JobCard";
 import { deleteJob, getJobs } from "@/lib/jobs-api";
 import type { Job } from "@/types/job";
 
+const preferredCities = ["深圳", "广州"] as const;
+
+function getCityFromLocation(location: string) {
+  const normalizedLocation = location.trim();
+  const preferredCity = preferredCities.find((city) =>
+    normalizedLocation.includes(city),
+  );
+
+  if (preferredCity) {
+    return preferredCity;
+  }
+
+  const municipality = normalizedLocation.match(/^(北京|上海|天津|重庆)/)?.[1];
+
+  if (municipality) {
+    return municipality;
+  }
+
+  const provinceCity = normalizedLocation.match(/省([^市]+)市/)?.[1];
+
+  if (provinceCity) {
+    return provinceCity;
+  }
+
+  return normalizedLocation.split(/[·•・|/]/, 1)[0].trim().replace(/市$/, "");
+}
+
 export function JobsCenter() {
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [selectedCity, setSelectedCity] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const cityOptions = useMemo(() => {
+    const otherLocations = new Set<string>();
+
+    for (const job of jobs) {
+      const location = job.location?.trim();
+
+      if (location) {
+        const city = getCityFromLocation(location);
+
+        if (
+          city &&
+          !preferredCities.some((preferredCity) => preferredCity === city)
+        ) {
+          otherLocations.add(city);
+        }
+      }
+    }
+
+    return [
+      ...preferredCities,
+      ...Array.from(otherLocations).sort((left, right) =>
+        left.localeCompare(right, "zh-CN"),
+      ),
+    ];
+  }, [jobs]);
+  const filteredJobs = useMemo(
+    () =>
+      selectedCity
+        ? jobs.filter(
+            (job) =>
+              job.location &&
+              getCityFromLocation(job.location) === selectedCity,
+          )
+        : jobs,
+    [jobs, selectedCity],
+  );
 
   async function loadJobs() {
     setIsLoading(true);
@@ -130,10 +194,55 @@ export function JobsCenter() {
         </div>
       )}
 
-      <div className="mt-8 flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-slate-900">已收藏岗位</h2>
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="mr-1 text-lg font-semibold text-slate-900">
+            已收藏岗位
+          </h2>
+          <div
+            className="flex flex-wrap gap-2"
+            role="group"
+            aria-label="按城市筛选岗位"
+          >
+            {cityOptions.map((city) => {
+              const isSelected = selectedCity === city;
+
+              return (
+                <button
+                  key={city}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => setSelectedCity(city)}
+                  className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${
+                    isSelected
+                      ? "bg-slate-900 text-white"
+                      : "border border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50"
+                  }`}
+                >
+                  {city}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              aria-pressed={selectedCity === null}
+              onClick={() => setSelectedCity(null)}
+              className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${
+                selectedCity === null
+                  ? "bg-slate-900 text-white"
+                  : "border border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50"
+              }`}
+            >
+              全部城市
+            </button>
+          </div>
+        </div>
         {!isLoading && (
-          <p className="text-sm text-slate-500">共 {jobs.length} 个岗位</p>
+          <p className="text-sm text-slate-500">
+            {selectedCity
+              ? `${selectedCity}共 ${filteredJobs.length} 个岗位`
+              : `共 ${jobs.length} 个岗位`}
+          </p>
         )}
       </div>
 
@@ -165,9 +274,25 @@ export function JobsCenter() {
             添加岗位
           </Link>
         </div>
+      ) : filteredJobs.length === 0 && !error ? (
+        <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
+          <h2 className="text-lg font-semibold text-slate-900">
+            {selectedCity}暂无收藏岗位
+          </h2>
+          <p className="mt-2 text-sm text-slate-500">
+            可以切换其他城市，或查看全部已收藏岗位。
+          </p>
+          <button
+            type="button"
+            onClick={() => setSelectedCity(null)}
+            className="mt-6 rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            查看全部城市
+          </button>
+        </div>
       ) : (
         <div className="mt-4 grid gap-5 md:grid-cols-2">
-          {jobs.map((job) => (
+          {filteredJobs.map((job) => (
             <JobCard
               key={job.id}
               job={job}
