@@ -1,0 +1,1 @@
+ALTER TABLE "job_processing_tasks" ALTER COLUMN "jobId" DROP NOT NULL;

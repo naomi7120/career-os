@@ -20,6 +20,9 @@
 # production
 /build
 
+# local development uploads (not durable; never commit)
+/.local-storage/
+
 # misc
 .DS_Store
 *.pem

@@ -107,9 +107,7 @@ export const jobAssets = pgTable("job_assets", {
 
 export const jobProcessingTasks = pgTable("job_processing_tasks", {
   id: uuid("id").defaultRandom().primaryKey(),
-  jobId: uuid("jobId")
-    .notNull()
-    .references(() => jobs.id, { onDelete: "cascade" }),
+  jobId: uuid("jobId").references(() => jobs.id, { onDelete: "cascade" }),
   taskType: jobProcessingTaskTypeEnum("taskType").notNull(),
   status: jobProcessingTaskStatusEnum("status").default("pending").notNull(),
   inputData: jsonb("inputData"),

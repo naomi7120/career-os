@@ -43,6 +43,8 @@ const sourceTypeLabels = {
 
 type JobFormProps = {
   job?: Job;
+  initialValues?: Partial<CreateJobInput>;
+  onSave?: (input: CreateJobInput) => Promise<Job>;
   onSuccess?: (job: Job) => void;
   onCancel?: () => void;
 };
@@ -86,10 +88,17 @@ function formatDate(value: string | null) {
   return value ? value.slice(0, 10) : "";
 }
 
-export function JobForm({ job, onSuccess, onCancel }: JobFormProps) {
+export function JobForm({
+  job,
+  initialValues,
+  onSave,
+  onSuccess,
+  onCancel,
+}: JobFormProps) {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const values = job ?? initialValues;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -131,12 +140,16 @@ export function JobForm({ job, onSuccess, onCancel }: JobFormProps) {
       notes: getString(formData, "notes"),
       deadlineAt: getString(formData, "deadlineAt") || null,
       appliedAt: getString(formData, "appliedAt") || null,
+      aiSummary: getString(formData, "aiSummary"),
+      aiAnalysis: parseJsonText(getString(formData, "aiAnalysis")),
     };
 
     try {
-      const savedJob = job
-        ? await updateJob(job.id, input)
-        : await createJob(input);
+      const savedJob = onSave
+        ? await onSave(input)
+        : job
+          ? await updateJob(job.id, input)
+          : await createJob(input);
 
       if (!job) {
         form.reset();
@@ -171,7 +184,7 @@ export function JobForm({ job, onSuccess, onCancel }: JobFormProps) {
             name="title"
             type="text"
             required
-            defaultValue={job?.title}
+            defaultValue={values?.title}
             placeholder="例如：Java 后端开发工程师"
             className={inputClassName}
           />
@@ -183,7 +196,7 @@ export function JobForm({ job, onSuccess, onCancel }: JobFormProps) {
             name="companyName"
             type="text"
             required
-            defaultValue={job?.companyName}
+            defaultValue={values?.companyName}
             placeholder="例如：测试公司"
             className={inputClassName}
           />
@@ -194,7 +207,7 @@ export function JobForm({ job, onSuccess, onCancel }: JobFormProps) {
           <input
             name="platform"
             type="text"
-            defaultValue={job?.platform ?? ""}
+            defaultValue={values?.platform ?? ""}
             placeholder="例如：Boss 直聘"
             className={inputClassName}
           />
@@ -204,7 +217,7 @@ export function JobForm({ job, onSuccess, onCancel }: JobFormProps) {
           来源类型
           <select
             name="sourceType"
-            defaultValue={job?.sourceType ?? "manual"}
+            defaultValue={values?.sourceType ?? "manual"}
             className={inputClassName}
           >
             {JOB_SOURCE_TYPES.map((sourceType) => (
@@ -220,7 +233,7 @@ export function JobForm({ job, onSuccess, onCancel }: JobFormProps) {
           <input
             name="sourceUrl"
             type="url"
-            defaultValue={job?.sourceUrl ?? ""}
+            defaultValue={values?.sourceUrl ?? ""}
             placeholder="https://example.com/jobs/123"
             className={inputClassName}
           />
@@ -231,7 +244,7 @@ export function JobForm({ job, onSuccess, onCancel }: JobFormProps) {
           <input
             name="location"
             type="text"
-            defaultValue={job?.location ?? ""}
+            defaultValue={values?.location ?? ""}
             placeholder="例如：上海"
             className={inputClassName}
           />
@@ -242,7 +255,7 @@ export function JobForm({ job, onSuccess, onCancel }: JobFormProps) {
           <input
             name="employmentType"
             type="text"
-            defaultValue={job?.employmentType ?? ""}
+            defaultValue={values?.employmentType ?? ""}
             placeholder="例如：全职"
             className={inputClassName}
           />
@@ -253,7 +266,7 @@ export function JobForm({ job, onSuccess, onCancel }: JobFormProps) {
           <input
             name="salaryRaw"
             type="text"
-            defaultValue={job?.salaryRaw ?? ""}
+            defaultValue={values?.salaryRaw ?? ""}
             placeholder="例如：15K-25K·14薪"
             className={inputClassName}
           />
@@ -266,7 +279,7 @@ export function JobForm({ job, onSuccess, onCancel }: JobFormProps) {
               name="salaryMin"
               type="number"
               step="1"
-              defaultValue={job?.salaryMin ?? ""}
+              defaultValue={values?.salaryMin ?? ""}
               className={inputClassName}
             />
           </label>
@@ -276,7 +289,7 @@ export function JobForm({ job, onSuccess, onCancel }: JobFormProps) {
               name="salaryMax"
               type="number"
               step="1"
-              defaultValue={job?.salaryMax ?? ""}
+              defaultValue={values?.salaryMax ?? ""}
               className={inputClassName}
             />
           </label>
@@ -286,7 +299,7 @@ export function JobForm({ job, onSuccess, onCancel }: JobFormProps) {
               name="salaryMonths"
               type="number"
               step="1"
-              defaultValue={job?.salaryMonths ?? ""}
+              defaultValue={values?.salaryMonths ?? ""}
               className={inputClassName}
             />
           </label>
@@ -297,7 +310,7 @@ export function JobForm({ job, onSuccess, onCancel }: JobFormProps) {
           <input
             name="experienceRequirement"
             type="text"
-            defaultValue={job?.experienceRequirement ?? ""}
+            defaultValue={values?.experienceRequirement ?? ""}
             placeholder="例如：3-5 年"
             className={inputClassName}
           />
@@ -308,7 +321,7 @@ export function JobForm({ job, onSuccess, onCancel }: JobFormProps) {
           <input
             name="educationRequirement"
             type="text"
-            defaultValue={job?.educationRequirement ?? ""}
+            defaultValue={values?.educationRequirement ?? ""}
             placeholder="例如：本科"
             className={inputClassName}
           />
@@ -318,7 +331,7 @@ export function JobForm({ job, onSuccess, onCancel }: JobFormProps) {
           状态
           <select
             name="status"
-            defaultValue={job?.status ?? "saved"}
+            defaultValue={values?.status ?? "saved"}
             className={inputClassName}
           >
             {JOB_STATUSES.map((status) => (
@@ -333,7 +346,7 @@ export function JobForm({ job, onSuccess, onCancel }: JobFormProps) {
           优先级
           <select
             name="priority"
-            defaultValue={job?.priority ?? "medium"}
+            defaultValue={values?.priority ?? "medium"}
             className={inputClassName}
           >
             {JOB_PRIORITIES.map((priority) => (
@@ -349,7 +362,7 @@ export function JobForm({ job, onSuccess, onCancel }: JobFormProps) {
           <input
             name="deadlineAt"
             type="date"
-            defaultValue={formatDate(job?.deadlineAt ?? null)}
+            defaultValue={formatDate(values?.deadlineAt ?? null)}
             className={inputClassName}
           />
         </label>
@@ -359,7 +372,7 @@ export function JobForm({ job, onSuccess, onCancel }: JobFormProps) {
           <input
             name="appliedAt"
             type="date"
-            defaultValue={formatDate(job?.appliedAt ?? null)}
+            defaultValue={formatDate(values?.appliedAt ?? null)}
             className={inputClassName}
           />
         </label>
@@ -369,7 +382,7 @@ export function JobForm({ job, onSuccess, onCancel }: JobFormProps) {
           <textarea
             name="description"
             rows={7}
-            defaultValue={job?.description ?? ""}
+            defaultValue={values?.description ?? ""}
             placeholder="粘贴岗位描述"
             className={`${inputClassName} resize-y`}
           />
@@ -380,7 +393,7 @@ export function JobForm({ job, onSuccess, onCancel }: JobFormProps) {
           <textarea
             name="requirements"
             rows={6}
-            defaultValue={formatJsonField(job?.requirements ?? [])}
+            defaultValue={formatJsonField(values?.requirements ?? [])}
             placeholder={"每行填写一项，或输入合法 JSON"}
             className={`${inputClassName} resize-y`}
           />
@@ -391,7 +404,7 @@ export function JobForm({ job, onSuccess, onCancel }: JobFormProps) {
           <textarea
             name="benefits"
             rows={6}
-            defaultValue={formatJsonField(job?.benefits ?? [])}
+            defaultValue={formatJsonField(values?.benefits ?? [])}
             placeholder={"每行填写一项，或输入合法 JSON"}
             className={`${inputClassName} resize-y`}
           />
@@ -402,9 +415,31 @@ export function JobForm({ job, onSuccess, onCancel }: JobFormProps) {
           <textarea
             name="notes"
             rows={4}
-            defaultValue={job?.notes ?? ""}
+            defaultValue={values?.notes ?? ""}
             placeholder="记录准备事项或跟进信息"
             className={`${inputClassName} resize-y`}
+          />
+        </label>
+
+        <label className="text-sm font-medium text-slate-700 sm:col-span-2">
+          AI 摘要
+          <textarea
+            name="aiSummary"
+            rows={3}
+            defaultValue={values?.aiSummary ?? ""}
+            placeholder="AI 识别后生成的岗位摘要"
+            className={`${inputClassName} resize-y`}
+          />
+        </label>
+
+        <label className="text-sm font-medium text-slate-700 sm:col-span-2">
+          AI 分析
+          <textarea
+            name="aiAnalysis"
+            rows={6}
+            defaultValue={formatJsonField(values?.aiAnalysis ?? null)}
+            placeholder="合法 JSON"
+            className={`${inputClassName} resize-y font-mono`}
           />
         </label>
       </div>

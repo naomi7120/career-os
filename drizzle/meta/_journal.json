@@ -15,6 +15,13 @@
       "when": 1784977217608,
       "tag": "0001_nifty_wonder_man",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1784981325729,
+      "tag": "0002_polite_marrow",
+      "breakpoints": true
     }
   ]
 }

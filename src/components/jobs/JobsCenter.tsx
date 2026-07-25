@@ -98,12 +98,20 @@ export function JobsCenter() {
             集中管理目标岗位，为后续的职业分析和成长规划做好准备。
           </p>
         </div>
-        <Link
-          href="/jobs/new"
-          className="inline-flex w-fit items-center justify-center rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-700"
-        >
-          添加岗位
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href="/jobs/import"
+            className="inline-flex w-fit items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
+          >
+            截图导入
+          </Link>
+          <Link
+            href="/jobs/new"
+            className="inline-flex w-fit items-center justify-center rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-700"
+          >
+            添加岗位
+          </Link>
+        </div>
       </div>
 
       {error && (
