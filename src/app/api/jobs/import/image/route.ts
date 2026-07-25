@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import sharp from "sharp";
 
 import {
   extractJobInfoFromImage,
@@ -119,6 +118,7 @@ function getUploadDirectory(date: Date) {
 
 async function optimizeJobImage(file: Buffer) {
   try {
+    const { default: sharp } = await import("sharp");
     const optimized = await sharp(file, { failOn: "error" })
       .rotate()
       .flatten({ background: "#ffffff" })
