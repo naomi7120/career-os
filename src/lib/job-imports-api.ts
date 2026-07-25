@@ -7,9 +7,12 @@ import {
 import type {
   JobImportConfirmInput,
   JobImportExtractResult,
+  JobImageImportResult,
   JobImportUploadResult,
 } from "@/types/job-import";
 import type { Job } from "@/types/job";
+
+const VERCEL_UPLOAD_MAX_FILE_SIZE = 4.5 * 1024 * 1024;
 
 type ApiSuccess<T> = {
   success: true;
@@ -65,9 +68,80 @@ export function validateJobScreenshot(file: File) {
     throw new Error("上传的截图不能为空");
   }
 
-  if (file.size > JOB_IMPORT_MAX_FILE_SIZE) {
-    throw new Error("岗位截图不能超过 10MB");
+  if (
+    file.size > JOB_IMPORT_MAX_FILE_SIZE ||
+    file.size > VERCEL_UPLOAD_MAX_FILE_SIZE
+  ) {
+    throw new Error("岗位截图不能超过 4.5MB");
   }
+}
+
+type JobImageImportCallbacks = {
+  onUploadProgress?: (percentage: number) => void;
+  onUploadComplete?: () => void;
+};
+
+type JobImageImportApiSuccess = {
+  success: true;
+  imageUrl: string;
+  extracted: JobImageImportResult["extracted"];
+};
+
+export function importJobImage(
+  file: File,
+  callbacks: JobImageImportCallbacks = {},
+): Promise<JobImageImportResult> {
+  validateJobScreenshot(file);
+  const formData = new FormData();
+  formData.set("image", file);
+
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", "/api/jobs/import/image");
+    request.responseType = "json";
+
+    request.upload.addEventListener("progress", (event) => {
+      if (event.lengthComputable) {
+        callbacks.onUploadProgress?.((event.loaded / event.total) * 100);
+      }
+    });
+    request.upload.addEventListener("load", () => {
+      callbacks.onUploadProgress?.(100);
+      callbacks.onUploadComplete?.();
+    });
+    request.addEventListener("error", () => {
+      reject(new Error("网络请求失败，请检查连接后重试"));
+    });
+    request.addEventListener("load", () => {
+      const payload = request.response as
+        | JobImageImportApiSuccess
+        | ApiFailure
+        | null;
+
+      if (
+        request.status < 200 ||
+        request.status >= 300 ||
+        !payload ||
+        payload.success === false
+      ) {
+        reject(
+          new Error(
+            payload?.success === false
+              ? payload.error
+              : `请求失败（HTTP ${request.status}）`,
+          ),
+        );
+        return;
+      }
+
+      resolve({
+        imageUrl: payload.imageUrl,
+        extracted: payload.extracted,
+      });
+    });
+
+    request.send(formData);
+  });
 }
 
 export async function uploadJobScreenshot(

@@ -12,12 +12,11 @@ import {
 
 import { JobForm } from "@/components/jobs/JobForm";
 import {
-  confirmJobImport,
-  extractJobScreenshot,
-  uploadJobScreenshot,
+  importJobImage,
   validateJobScreenshot,
 } from "@/lib/job-imports-api";
-import type { JobImportDraft } from "@/types/job-import";
+import { createJob } from "@/lib/jobs-api";
+import type { CreateJobInput } from "@/types/job";
 
 type ImportPhase = "selecting" | "uploading" | "extracting" | "reviewing";
 
@@ -26,8 +25,7 @@ export function JobScreenshotImport() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [taskId, setTaskId] = useState<string | null>(null);
-  const [draft, setDraft] = useState<JobImportDraft | null>(null);
+  const [draft, setDraft] = useState<CreateJobInput | null>(null);
   const [phase, setPhase] = useState<ImportPhase>("selecting");
   const [uploadProgress, setUploadProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +49,6 @@ export function JobScreenshotImport() {
 
       setFile(nextFile);
       setPreviewUrl(URL.createObjectURL(nextFile));
-      setTaskId(null);
       setDraft(null);
       setPhase("selecting");
       setUploadProgress(0);
@@ -98,18 +95,25 @@ export function JobScreenshotImport() {
     setError(null);
 
     try {
-      let currentTaskId = taskId;
-
-      if (!currentTaskId) {
-        setPhase("uploading");
-        const uploaded = await uploadJobScreenshot(file, setUploadProgress);
-        currentTaskId = uploaded.taskId;
-        setTaskId(currentTaskId);
-      }
-
-      setPhase("extracting");
-      const extracted = await extractJobScreenshot(currentTaskId);
-      setDraft(extracted.draft);
+      setPhase("uploading");
+      setUploadProgress(0);
+      const { extracted } = await importJobImage(file, {
+        onUploadProgress: setUploadProgress,
+        onUploadComplete: () => setPhase("extracting"),
+      });
+      setDraft({
+        ...extracted,
+        sourceType: "screenshot",
+        employmentType: "",
+        salaryMonths: null,
+        requirements: extracted.requirements ?? [],
+        benefits: extracted.benefits ?? [],
+        status: "saved",
+        priority: "medium",
+        notes: "",
+        aiSummary: "",
+        aiAnalysis: null,
+      });
       setPhase("reviewing");
     } catch (extractionError) {
       setError(
@@ -121,7 +125,7 @@ export function JobScreenshotImport() {
     }
   }
 
-  if (phase === "reviewing" && draft && taskId) {
+  if (phase === "reviewing" && draft) {
     return (
       <div>
         <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
@@ -129,8 +133,11 @@ export function JobScreenshotImport() {
         </div>
         <JobForm
           initialValues={draft}
-          onCancel={() => setPhase("selecting")}
-          onSave={(input) => confirmJobImport(taskId, input)}
+          onCancel={() => {
+            setDraft(null);
+            setPhase("selecting");
+          }}
+          onSave={createJob}
           onSuccess={(job) => {
             router.push(`/jobs/${job.id}`);
             router.refresh();
@@ -188,7 +195,7 @@ export function JobScreenshotImport() {
               点击选择或拖拽岗位截图
             </span>
             <span className="mt-2 block text-sm text-slate-500">
-              支持 PNG、JPEG、WebP，单张最大 10MB
+              支持 PNG、JPEG、WebP，单张最大 4.5MB
             </span>
           </button>
         )}
@@ -234,7 +241,7 @@ export function JobScreenshotImport() {
           onClick={() => void runExtraction()}
           className="rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {isBusy ? "识别中…" : taskId ? "重试识别" : "开始识别"}
+          {isBusy ? "识别中…" : "开始识别"}
         </button>
       </div>
     </div>

@@ -45,3 +45,23 @@ export type JobImportExtractResult = {
   taskId: string;
   draft: JobImportDraft;
 };
+
+export type ExtractedJobInfo = {
+  title: string;
+  companyName: string;
+  platform: string;
+  location: string;
+  salaryRaw: string;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  experienceRequirement: string | null;
+  educationRequirement: string | null;
+  description: string | null;
+  requirements: string[] | null;
+  benefits: string[] | null;
+};
+
+export type JobImageImportResult = {
+  imageUrl: string;
+  extracted: ExtractedJobInfo;
+};
