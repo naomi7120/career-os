@@ -1,11 +1,15 @@
 import type { ExtractedJobInfo } from "@/types/job-import";
 
-const DEFAULT_TIMEOUT_MS = 45_000;
+const DEFAULT_TIMEOUT_MS = 30_000;
+const MAX_TIMEOUT_MS = 30_000;
+const MAX_RETRY_COUNT = 2;
+const RETRY_BASE_DELAY_MS = 500;
 
 export class VisionServiceError extends Error {
   constructor(
     message: string,
     readonly kind: "configuration" | "request" | "response",
+    readonly retryable = kind === "response",
   ) {
     super(message);
     this.name = "VisionServiceError";
@@ -62,7 +66,7 @@ function getVisionConfig() {
   const timeoutValue = Number(process.env.AI_TIMEOUT_MS);
   const timeoutMs =
     Number.isFinite(timeoutValue) && timeoutValue > 0
-      ? timeoutValue
+      ? Math.min(timeoutValue, MAX_TIMEOUT_MS)
       : DEFAULT_TIMEOUT_MS;
 
   return {
@@ -192,24 +196,42 @@ function validateImageUrl(imageUrl: string) {
   try {
     url = new URL(imageUrl);
   } catch {
-    throw new VisionServiceError("图片 URL 无效", "request");
+    throw new VisionServiceError("图片 URL 无效", "request", false);
   }
 
   if (url.protocol !== "https:") {
-    throw new VisionServiceError("图片 URL 必须使用 HTTPS", "request");
+    throw new VisionServiceError(
+      "图片 URL 必须使用 HTTPS",
+      "request",
+      false,
+    );
   }
 
   return url.toString();
 }
 
-export async function extractJobInfoFromImage(
+type VisionConfig = ReturnType<typeof getVisionConfig>;
+
+async function requestJobInfoFromOpenRouter(
   imageUrl: string,
+  config: VisionConfig,
 ): Promise<ExtractedJobInfo> {
-  const { apiKey, baseUrl, model, timeoutMs } = getVisionConfig();
-  const endpoint = new URL(
-    "chat/completions",
-    baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`,
-  );
+  const { apiKey, baseUrl, model, timeoutMs } = config;
+  let endpoint: URL;
+
+  try {
+    endpoint = new URL(
+      "chat/completions",
+      baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`,
+    );
+  } catch {
+    throw new VisionServiceError(
+      "AI_BASE_URL 配置无效",
+      "configuration",
+      false,
+    );
+  }
+
   let response: Response;
 
   try {
@@ -247,16 +269,26 @@ export async function extractJobInfoFromImage(
     }
 
     if (error instanceof Error && error.name === "TimeoutError") {
-      throw new VisionServiceError("AI 图片识别超时", "request");
+      throw new VisionServiceError("AI 图片识别超时", "request", true);
     }
 
-    throw new VisionServiceError("无法连接 OpenRouter AI 服务", "request");
+    throw new VisionServiceError(
+      "无法连接 OpenRouter AI 服务",
+      "request",
+      true,
+    );
   }
 
   if (!response.ok) {
+    const retryable =
+      response.status === 408 ||
+      response.status === 429 ||
+      response.status >= 500;
+
     throw new VisionServiceError(
       `OpenRouter AI 调用失败（HTTP ${response.status}）`,
       "request",
+      retryable,
     );
   }
 
@@ -278,4 +310,47 @@ export async function extractJobInfoFromImage(
   }
 
   return parseExtractedJobInfo(extracted);
+}
+
+function waitBeforeRetry(attempt: number) {
+  const delayMs = RETRY_BASE_DELAY_MS * 2 ** attempt;
+
+  return new Promise((resolve) => setTimeout(resolve, delayMs));
+}
+
+export async function extractJobInfoFromImage(
+  imageUrl: string,
+): Promise<ExtractedJobInfo> {
+  const config = getVisionConfig();
+  const safeImageUrl = validateImageUrl(imageUrl);
+  const totalAttempts = MAX_RETRY_COUNT + 1;
+
+  for (let attempt = 0; attempt < totalAttempts; attempt += 1) {
+    try {
+      return await requestJobInfoFromOpenRouter(safeImageUrl, config);
+    } catch (error) {
+      if (!(error instanceof VisionServiceError)) {
+        throw error;
+      }
+
+      const shouldRetry = error.retryable && attempt < MAX_RETRY_COUNT;
+
+      console.error("OpenRouter job image extraction failed:", {
+        attempt: attempt + 1,
+        totalAttempts,
+        model: config.model,
+        kind: error.kind,
+        error: error.message,
+        retrying: shouldRetry,
+      });
+
+      if (!shouldRetry) {
+        throw error;
+      }
+
+      await waitBeforeRetry(attempt);
+    }
+  }
+
+  throw new VisionServiceError("AI 图片识别失败", "request", false);
 }

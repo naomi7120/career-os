@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import sharp from "sharp";
 
 import {
   extractJobInfoFromImage,
@@ -15,13 +16,11 @@ import {
 } from "@/lib/storage/tencent-cos";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 120;
 
-const extensionByMimeType = {
-  "image/png": "png",
-  "image/jpeg": "jpg",
-  "image/webp": "webp",
-} as const;
+const OPTIMIZED_IMAGE_MAX_WIDTH = 1200;
+const OPTIMIZED_IMAGE_QUALITY = 80;
+const OPTIMIZED_IMAGE_MIME_TYPE = "image/jpeg";
 
 class ImageImportError extends Error {
   constructor(
@@ -118,23 +117,55 @@ function getUploadDirectory(date: Date) {
   return `${year}/${month}`;
 }
 
+async function optimizeJobImage(file: Buffer) {
+  try {
+    const optimized = await sharp(file, { failOn: "error" })
+      .rotate()
+      .flatten({ background: "#ffffff" })
+      .resize({
+        width: OPTIMIZED_IMAGE_MAX_WIDTH,
+        withoutEnlargement: true,
+        fit: "inside",
+        kernel: sharp.kernel.lanczos3,
+      })
+      .jpeg({
+        quality: OPTIMIZED_IMAGE_QUALITY,
+        chromaSubsampling: "4:4:4",
+        mozjpeg: true,
+      })
+      .toBuffer({ resolveWithObject: true });
+
+    console.info("Optimized job screenshot before COS upload:", {
+      inputBytes: file.byteLength,
+      outputBytes: optimized.data.byteLength,
+      width: optimized.info.width,
+      height: optimized.info.height,
+      format: optimized.info.format,
+    });
+
+    return optimized.data;
+  } catch (error) {
+    console.error("Failed to optimize job screenshot:", error);
+    throw new ImageImportError("岗位截图压缩处理失败", 422);
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
-    const { file, mimeType } = await readUploadedImage(request);
+    const { file } = await readUploadedImage(request);
 
     if (!hasTencentCosConfiguration()) {
       throw new ImageImportError("腾讯云 COS 配置不完整", 503);
     }
 
+    const optimizedFile = await optimizeJobImage(file);
     const storage = new TencentCosStorageProvider();
-    const extension =
-      extensionByMimeType[mimeType as keyof typeof extensionByMimeType];
     let uploaded: Awaited<ReturnType<typeof storage.upload>>;
 
     try {
-      uploaded = await storage.upload(file, {
-        fileName: `${randomUUID()}.${extension}`,
-        mimeType,
+      uploaded = await storage.upload(optimizedFile, {
+        fileName: `${randomUUID()}.jpg`,
+        mimeType: OPTIMIZED_IMAGE_MIME_TYPE,
         directory: getUploadDirectory(new Date()),
       });
     } catch (error) {
