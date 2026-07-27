@@ -3,16 +3,18 @@
 import type {
   JobAnalysis,
   JobCompanyType,
+  JobPreparationPriority,
+  JobRiskLevel,
   JobRoleLevel,
 } from "@/types/job-analysis";
 
 const roleLevelLabels: Record<JobRoleLevel, string> = {
-  internship: "实习",
-  entry: "初级",
-  mid: "中级",
-  senior: "高级",
-  lead: "负责人",
-  unknown: "暂未确认",
+  internship: "实习岗位",
+  entry: "初级岗位",
+  mid: "中级岗位",
+  senior: "高级岗位",
+  lead: "负责人岗位",
+  unknown: "级别待确认",
 };
 
 const companyTypeLabels: Record<JobCompanyType, string> = {
@@ -22,7 +24,31 @@ const companyTypeLabels: Record<JobCompanyType, string> = {
   multinational: "外企/跨国公司",
   private: "民营企业",
   startup: "创业公司",
-  unknown: "暂未确认",
+  unknown: "企业性质待确认",
+};
+
+const priorityLabels: Record<JobPreparationPriority, string> = {
+  high: "优先准备",
+  medium: "建议准备",
+  low: "有余力再准备",
+};
+
+const priorityClasses: Record<JobPreparationPriority, string> = {
+  high: "bg-red-50 text-red-700",
+  medium: "bg-amber-50 text-amber-700",
+  low: "bg-slate-100 text-slate-600",
+};
+
+const riskLabels: Record<JobRiskLevel, string> = {
+  high: "高风险",
+  medium: "需关注",
+  low: "低风险",
+};
+
+const riskClasses: Record<JobRiskLevel, string> = {
+  high: "border-red-200 bg-red-50 text-red-800",
+  medium: "border-amber-200 bg-amber-50 text-amber-800",
+  low: "border-slate-200 bg-slate-50 text-slate-700",
 };
 
 type JobAnalysisPanelProps = {
@@ -32,33 +58,58 @@ type JobAnalysisPanelProps = {
   onAnalyze: () => void;
 };
 
-type AnalysisListProps = {
+type ReportSectionProps = {
+  number: string;
   title: string;
-  items: string[];
-  emptyText?: string;
+  description?: string;
+  children: React.ReactNode;
 };
 
-function AnalysisList({
+function ReportSection({
+  number,
   title,
-  items,
-  emptyText = "JD 中未明确说明",
-}: AnalysisListProps) {
+  description,
+  children,
+}: ReportSectionProps) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4">
-      <h3 className="font-semibold text-slate-950">{title}</h3>
-      {items.length > 0 ? (
-        <ul className="mt-3 space-y-2 text-sm leading-6 text-slate-700">
-          {items.map((item) => (
-            <li key={item} className="flex gap-2">
-              <span className="mt-2 size-1.5 shrink-0 rounded-full bg-slate-400" />
-              <span>{item}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="mt-3 text-sm text-slate-500">{emptyText}</p>
-      )}
+    <section className="border-t border-slate-200 pt-8">
+      <div className="flex items-start gap-3">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-slate-950 text-xs font-bold text-white">
+          {number}
+        </span>
+        <div>
+          <h3 className="text-xl font-semibold text-slate-950">{title}</h3>
+          {description && (
+            <p className="mt-1 text-sm leading-6 text-slate-500">
+              {description}
+            </p>
+          )}
+        </div>
+      </div>
+      <div className="mt-5">{children}</div>
     </section>
+  );
+}
+
+function Stars({ score, label }: { score: number; label: string }) {
+  const safeScore = Math.max(0, Math.min(5, Math.round(score)));
+
+  return (
+    <span
+      role="img"
+      aria-label={`${label}：5 星中 ${safeScore} 星`}
+      className="inline-flex gap-0.5 text-xl tracking-wide"
+    >
+      {Array.from({ length: 5 }, (_, index) => (
+        <span
+          key={index}
+          aria-hidden="true"
+          className={index < safeScore ? "text-amber-400" : "text-slate-200"}
+        >
+          ★
+        </span>
+      ))}
+    </span>
   );
 }
 
@@ -85,47 +136,77 @@ export function JobAnalysisPanel({
   onAnalyze,
 }: JobAnalysisPanelProps) {
   return (
-    <section className="mt-6 rounded-2xl border border-blue-100 bg-blue-50/50 p-5 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-xl font-semibold text-slate-950">
-              AI 岗位分析
+    <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      <div className="bg-slate-950 px-5 py-6 text-white sm:px-7 sm:py-8">
+        <div className="flex flex-wrap items-start justify-between gap-5">
+          <div>
+            <div className="flex items-center gap-2">
+              <p className="text-sm font-semibold tracking-[0.18em] text-blue-300">
+                CAREER OS
+              </p>
+              <span
+                className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                  analysis
+                    ? "bg-emerald-400/15 text-emerald-300"
+                    : "bg-amber-400/15 text-amber-300"
+                }`}
+              >
+                {analysis ? "报告已生成" : "等待分析"}
+              </span>
+            </div>
+            <h2 className="mt-3 text-2xl font-bold tracking-tight">
+              AI 求职分析报告
             </h2>
-            <span
-              className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                analysis
-                  ? "bg-emerald-100 text-emerald-700"
-                  : "bg-amber-100 text-amber-700"
-              }`}
-            >
-              {analysis ? "已分析" : "待分析"}
-            </span>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
+              帮你看懂这份工作、判断机会价值，并形成可执行的投递准备方案。
+            </p>
           </div>
-          <p className="mt-2 text-sm text-slate-600">
-            提炼岗位要求、能力关键词、难度和面试重点。
-          </p>
+          <button
+            type="button"
+            disabled={isAnalyzing}
+            onClick={onAnalyze}
+            className="rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isAnalyzing
+              ? "分析中…"
+              : analysis
+                ? "重新分析"
+                : "开始分析"}
+          </button>
         </div>
-        <button
-          type="button"
-          disabled={isAnalyzing}
-          onClick={onAnalyze}
-          className="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {isAnalyzing
-            ? "分析中…"
-            : analysis
-              ? "重新分析"
-              : "开始分析"}
-        </button>
+
+        {analysis && (
+          <div className="mt-7 border-t border-white/10 pt-6">
+            <p className="text-xs font-semibold tracking-[0.16em] text-slate-400">
+              01 · 一句话岗位画像
+            </p>
+            <p className="mt-3 max-w-3xl text-base leading-8 text-slate-100 sm:text-lg">
+              {analysis.jobPortrait}
+            </p>
+            <div className="mt-5 flex flex-wrap gap-2 text-xs">
+              <span className="rounded-full bg-white/10 px-3 py-1.5">
+                {analysis.roleProfile.category}
+                {analysis.roleProfile.subcategory
+                  ? ` · ${analysis.roleProfile.subcategory}`
+                  : ""}
+              </span>
+              <span className="rounded-full bg-white/10 px-3 py-1.5">
+                {roleLevelLabels[analysis.roleProfile.level]}
+              </span>
+              <span className="rounded-full bg-white/10 px-3 py-1.5">
+                {companyTypeLabels[analysis.roleProfile.companyType]}
+              </span>
+            </div>
+          </div>
+        )}
       </div>
 
       {isAnalyzing && (
         <div
           role="status"
-          className="mt-5 rounded-xl border border-blue-100 bg-white px-4 py-4 text-sm text-blue-700"
+          className="border-b border-blue-100 bg-blue-50 px-5 py-4 text-sm text-blue-700 sm:px-7"
         >
-          AI 正在阅读岗位信息，通常需要十几秒，请勿重复提交。
+          AI 正在分析机会价值、真实工作和投递策略，通常需要十几秒。
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-blue-100">
             <div className="h-full w-full animate-pulse rounded-full bg-blue-600" />
           </div>
@@ -135,123 +216,307 @@ export function JobAnalysisPanel({
       {error && (
         <p
           role="alert"
-          className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+          className="m-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 sm:m-7"
         >
           {error}
         </p>
       )}
 
-      {!analysis && !isAnalyzing ? (
-        <div className="mt-5 rounded-xl border border-dashed border-blue-200 bg-white px-5 py-8 text-center">
-          <p className="text-sm text-slate-600">
-            点击“开始分析”，生成这份岗位的结构化画像。
+      {!analysis && !isAnalyzing && (
+        <div className="px-5 py-12 text-center sm:px-7">
+          <p className="font-medium text-slate-800">
+            生成一份真正帮助投递决策的岗位报告
           </p>
-          <p className="mt-2 text-xs text-slate-500">
-            AI 分析可能有误，关键要求请以原始 JD 为准。
+          <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-500">
+            报告将包含推荐指数、真实工作内容、能力权重、竞争判断、准备建议、面试题和风险提醒。
+          </p>
+          <p className="mt-3 text-xs text-slate-400">
+            AI 推断仅供求职决策参考，重要信息请向招聘方确认。
           </p>
         </div>
-      ) : null}
+      )}
 
       {analysis && (
-        <div className="mt-5">
-          <div className="rounded-xl border border-blue-100 bg-white p-5">
-            <p className="text-sm leading-7 text-slate-700">
-              {analysis.summary || "暂无分析摘要。"}
-            </p>
-            <div className="mt-4 flex flex-wrap gap-2 text-xs">
-              <span className="rounded-full bg-slate-100 px-3 py-1.5 text-slate-700">
-                {analysis.roleProfile.category || "岗位类别待确认"}
-                {analysis.roleProfile.subcategory
-                  ? ` · ${analysis.roleProfile.subcategory}`
-                  : ""}
-              </span>
-              <span className="rounded-full bg-slate-100 px-3 py-1.5 text-slate-700">
-                {roleLevelLabels[analysis.roleProfile.level]}
-              </span>
-              <span className="rounded-full bg-slate-100 px-3 py-1.5 text-slate-700">
-                {companyTypeLabels[analysis.roleProfile.companyType]}
-              </span>
-              <span className="rounded-full bg-slate-900 px-3 py-1.5 text-white">
-                难度 {analysis.difficulty.score}/5
-              </span>
+        <div className="space-y-10 px-5 py-8 sm:px-7 sm:py-10">
+          <ReportSection
+            number="02"
+            title="推荐指数"
+            description="衡量这份机会本身的成长与履历价值，尚未包含个人简历匹配。"
+          >
+            <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
+              <div className="rounded-2xl bg-amber-50 p-5">
+                <Stars
+                  score={analysis.recommendation.score}
+                  label="推荐指数"
+                />
+                <p className="mt-3 text-3xl font-bold text-slate-950">
+                  {analysis.recommendation.score}/5
+                </p>
+                <p className="mt-2 text-sm leading-6 text-slate-700">
+                  {analysis.recommendation.verdict}
+                </p>
+              </div>
+              <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 px-5">
+                {analysis.recommendation.reasons.map((item, index) => (
+                  <div
+                    key={`${item.name}-${index}`}
+                    className="grid gap-2 py-4 sm:grid-cols-[120px_120px_1fr] sm:items-center"
+                  >
+                    <p className="font-medium text-slate-900">{item.name}</p>
+                    <Stars score={item.score} label={item.name} />
+                    <p className="text-sm leading-6 text-slate-600">
+                      {item.reason}
+                    </p>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
+          </ReportSection>
 
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <AnalysisList
-              title="核心职责"
-              items={analysis.coreResponsibilities}
-            />
-            <AnalysisList title="必备条件" items={analysis.mustHaves} />
-            <AnalysisList title="加分条件" items={analysis.niceToHaves} />
-            <AnalysisList title="核心技能" items={analysis.skills} />
-            <AnalysisList
-              title="业务指标"
-              items={analysis.successMetrics}
-            />
-            <AnalysisList
-              title="面试重点"
-              items={analysis.interviewFocus}
-            />
-          </div>
-
-          {analysis.keywords.length > 0 && (
-            <section className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
-              <h3 className="font-semibold text-slate-950">JD 关键词</h3>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {analysis.keywords.map((keyword) => (
-                  <span
-                    key={keyword}
-                    className="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700"
-                  >
-                    {keyword}
+          <ReportSection
+            number="03"
+            title="岗位真实工作内容"
+            description="把招聘语言翻译成入职后更可能发生的日常工作。"
+          >
+            <ol className="grid gap-3 sm:grid-cols-2">
+              {analysis.realWork.map((item, index) => (
+                <li
+                  key={`${item.name}-${index}`}
+                  className="flex gap-4 rounded-xl bg-slate-50 p-4"
+                >
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold text-slate-500 shadow-sm">
+                    {index + 1}
                   </span>
-                ))}
+                  <div>
+                    <p className="font-semibold text-slate-950">{item.name}</p>
+                    <p className="mt-1 text-sm leading-6 text-slate-600">
+                      {item.description}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </ReportSection>
+
+          <ReportSection
+            number="04"
+            title="核心能力权重"
+            description="重要程度越高，越可能决定简历筛选和面试结果。"
+          >
+            <div className="space-y-5">
+              {analysis.capabilities.map((item, index) => (
+                <div key={`${item.name}-${index}`}>
+                  <div className="flex items-center justify-between gap-4">
+                    <p className="font-semibold text-slate-900">{item.name}</p>
+                    <span className="text-sm font-medium text-slate-500">
+                      {item.level}/5
+                    </span>
+                  </div>
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className="h-full rounded-full bg-blue-600"
+                      style={{ width: `${item.level * 20}%` }}
+                    />
+                  </div>
+                  <p className="mt-2 text-sm leading-6 text-slate-600">
+                    {item.reason}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </ReportSection>
+
+          <ReportSection
+            number="05"
+            title="竞争分析"
+            description="竞争指数代表入选门槛，不代表未经验证的投递人数。"
+          >
+            <div className="rounded-2xl bg-slate-950 p-5 text-white sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <p className="text-sm text-slate-400">竞争指数</p>
+                  <div className="mt-2">
+                    <Stars
+                      score={analysis.competition.score}
+                      label="竞争指数"
+                    />
+                  </div>
+                </div>
+                <p className="max-w-2xl text-sm leading-7 text-slate-200">
+                  {analysis.competition.summary}
+                </p>
               </div>
-            </section>
-          )}
+              {analysis.competition.reasons.length > 0 && (
+                <ul className="mt-5 grid gap-2 border-t border-white/10 pt-5 sm:grid-cols-2">
+                  {analysis.competition.reasons.map((reason, index) => (
+                    <li
+                      key={`${reason}-${index}`}
+                      className="flex gap-2 text-sm leading-6 text-slate-300"
+                    >
+                      <span className="text-blue-300">•</span>
+                      {reason}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {analysis.competition.keyFilters.length > 0 && (
+                <div className="mt-5">
+                  <p className="text-xs font-semibold tracking-wider text-slate-400">
+                    真正筛人的地方
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {analysis.competition.keyFilters.map((filter) => (
+                      <span
+                        key={filter}
+                        className="rounded-full bg-white/10 px-3 py-1.5 text-xs text-white"
+                      >
+                        {filter}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </ReportSection>
 
-          <div className="mt-4">
-            <AnalysisList
-              title="难度判断依据"
-              items={analysis.difficulty.reasons}
-            />
-          </div>
+          <ReportSection
+            number="06"
+            title="提前准备建议"
+            description={`建议总准备时间：${analysis.preparation.estimatedTime}`}
+          >
+            <p className="rounded-xl bg-blue-50 px-4 py-3 text-sm leading-6 text-blue-800">
+              {analysis.preparation.strategy}
+            </p>
+            <div className="mt-4 space-y-3">
+              {analysis.preparation.items.map((item, index) => (
+                <div
+                  key={`${item.name}-${index}`}
+                  className="grid gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-[1fr_110px] sm:items-start"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-semibold text-slate-950">{item.name}</p>
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-xs font-medium ${priorityClasses[item.priority]}`}
+                      >
+                        {priorityLabels[item.priority]}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-sm leading-6 text-slate-600">
+                      {item.action}
+                    </p>
+                  </div>
+                  <p className="text-sm font-medium text-slate-500 sm:text-right">
+                    {item.estimatedTime}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </ReportSection>
 
-          {analysis.warnings.length > 0 && (
-            <section className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
-              <h3 className="font-semibold text-amber-900">信息风险提示</h3>
-              <ul className="mt-3 space-y-2 text-sm leading-6 text-amber-800">
-                {analysis.warnings.map((warning) => (
-                  <li key={warning}>• {warning}</li>
-                ))}
-              </ul>
-            </section>
-          )}
+          <ReportSection
+            number="07"
+            title="高频面试题"
+            description="结合这份岗位的工作场景生成，不是通用八股题。"
+          >
+            <div className="space-y-3">
+              {analysis.interviewQuestions.map((item, index) => (
+                <details
+                  key={`${item.question}-${index}`}
+                  className="group rounded-xl border border-slate-200 bg-white p-4 open:bg-slate-50"
+                >
+                  <summary className="cursor-pointer list-none pr-6 font-medium leading-6 text-slate-950">
+                    <span className="mr-2 text-slate-400">{index + 1}.</span>
+                    {item.question}
+                  </summary>
+                  <div className="mt-4 grid gap-3 border-t border-slate-200 pt-4 text-sm leading-6 sm:grid-cols-2">
+                    <div>
+                      <p className="font-medium text-slate-800">考察意图</p>
+                      <p className="mt-1 text-slate-600">{item.whyAsked}</p>
+                    </div>
+                    <div>
+                      <p className="font-medium text-slate-800">准备提示</p>
+                      <p className="mt-1 text-slate-600">
+                        {item.preparationTip}
+                      </p>
+                    </div>
+                  </div>
+                </details>
+              ))}
+            </div>
+          </ReportSection>
 
-          {analysis.evidence.length > 0 && (
-            <details className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
-              <summary className="cursor-pointer font-semibold text-slate-950">
-                查看分析依据
+          <ReportSection
+            number="08"
+            title="风险提醒"
+            description="明确区分 JD 明示信息与基于岗位特征的合理推断。"
+          >
+            <div className="grid gap-3 sm:grid-cols-2">
+              {analysis.risks.map((risk, index) => (
+                <div
+                  key={`${risk.name}-${index}`}
+                  className={`rounded-xl border p-4 ${riskClasses[risk.level]}`}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-semibold">{risk.name}</p>
+                    <span className="rounded-full bg-white/70 px-2 py-0.5 text-xs font-medium">
+                      {riskLabels[risk.level]}
+                    </span>
+                    <span className="rounded-full bg-white/70 px-2 py-0.5 text-xs">
+                      {risk.basis === "explicit" ? "JD 明示" : "AI 推断"}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-sm leading-6">{risk.reason}</p>
+                </div>
+              ))}
+            </div>
+          </ReportSection>
+
+          <section className="rounded-2xl border border-dashed border-blue-200 bg-blue-50 px-5 py-6">
+            <p className="text-xs font-semibold tracking-[0.16em] text-blue-600">
+              NEXT
+            </p>
+            <h3 className="mt-2 text-lg font-semibold text-slate-950">
+              与我的简历匹配
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              后续接入简历后，将在这里展示匹配分数、匹配理由和缺失能力。当前报告只评价岗位机会本身。
+            </p>
+          </section>
+
+          {(analysis.warnings.length > 0 ||
+            analysis.evidence.length > 0) && (
+            <details className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <summary className="cursor-pointer text-sm font-medium text-slate-700">
+                分析说明与依据
               </summary>
-              <div className="mt-3 space-y-3">
-                {analysis.evidence.map((item) => (
-                  <blockquote
-                    key={`${item.claim}-${item.quote}`}
-                    className="border-l-2 border-slate-300 pl-3 text-sm text-slate-600"
-                  >
-                    <p className="font-medium text-slate-800">{item.claim}</p>
-                    <p className="mt-1">“{item.quote}”</p>
-                  </blockquote>
-                ))}
-              </div>
+              {analysis.warnings.length > 0 && (
+                <ul className="mt-4 space-y-2 text-sm leading-6 text-amber-700">
+                  {analysis.warnings.map((warning, index) => (
+                    <li key={`${warning}-${index}`}>• {warning}</li>
+                  ))}
+                </ul>
+              )}
+              {analysis.evidence.length > 0 && (
+                <div className="mt-4 space-y-3">
+                  {analysis.evidence.map((item, index) => (
+                    <blockquote
+                      key={`${item.claim}-${index}`}
+                      className="border-l-2 border-slate-300 pl-3 text-sm text-slate-600"
+                    >
+                      <p className="font-medium text-slate-800">{item.claim}</p>
+                      <p className="mt-1">“{item.quote}”</p>
+                    </blockquote>
+                  ))}
+                </div>
+              )}
             </details>
           )}
 
-          <p className="mt-4 text-xs text-slate-500">
+          <p className="text-xs text-slate-400">
             分析时间：{formatAnalyzedAt(analysis.analyzedAt)} · 置信度：
             {Math.round(analysis.confidence * 100)}% ·
-            AI 分析可能有误，请以原始 JD 为准。
+            AI 推断仅供求职决策参考，重要信息请向招聘方确认。
           </p>
         </div>
       )}

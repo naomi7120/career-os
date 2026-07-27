@@ -105,7 +105,7 @@ export async function POST(
     const [updatedJob] = await db
       .update(jobs)
       .set({
-        aiSummary: analysis.summary,
+        aiSummary: analysis.jobPortrait,
         aiAnalysis: storedAnalysis,
         updatedAt: new Date(),
       })
