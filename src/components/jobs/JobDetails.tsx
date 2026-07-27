@@ -15,20 +15,55 @@ type JobDetailsProps = {
   initialEdit?: boolean;
 };
 
-function formatJson(value: JobJson) {
+function collectTextValues(value: JobJson | string | null): string[] {
   if (value === null) {
-    return "未填写";
+    return [];
   }
 
   if (Array.isArray(value)) {
-    return value.length === 0 ? "未填写" : value.map(String).join("、");
+    return value.flatMap((item) => collectTextValues(item));
   }
 
   if (typeof value === "object") {
-    return JSON.stringify(value, null, 2);
+    return Object.values(value).flatMap((item) => collectTextValues(item));
   }
 
-  return String(value);
+  return [String(value)];
+}
+
+function splitContentItems(
+  value: JobJson | string | null,
+  splitByComma = false,
+) {
+  const separator = splitByComma
+    ? /[\n\r。！？；;、，,]+/
+    : /[\n\r。！？；;]+/;
+
+  return collectTextValues(value)
+    .flatMap((item) => item.split(separator))
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+type ContentListProps = {
+  value: JobJson | string | null;
+  splitByComma?: boolean;
+};
+
+function ContentList({ value, splitByComma = false }: ContentListProps) {
+  const items = splitContentItems(value, splitByComma);
+
+  if (items.length === 0) {
+    return <p className="mt-3 text-sm text-slate-500">未填写</p>;
+  }
+
+  return (
+    <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-7 text-slate-700 marker:font-semibold marker:text-slate-500">
+      {items.map((item, index) => (
+        <li key={`${index}-${item}`}>{item}</li>
+      ))}
+    </ol>
+  );
 }
 
 function formatDate(value: string | null) {
@@ -332,23 +367,17 @@ export function JobDetails({ id, initialEdit = false }: JobDetailsProps) {
 
         <section className="border-b border-slate-100 py-6">
           <h2 className="text-lg font-semibold text-slate-950">岗位描述</h2>
-          <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-slate-700">
-            {job.description || "未填写"}
-          </p>
+          <ContentList value={job.description} />
         </section>
 
         <div className="grid gap-6 border-b border-slate-100 py-6 sm:grid-cols-2">
           <section>
             <h2 className="text-lg font-semibold text-slate-950">岗位要求</h2>
-            <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-slate-700">
-              {formatJson(job.requirements)}
-            </p>
+            <ContentList value={job.requirements} />
           </section>
           <section>
             <h2 className="text-lg font-semibold text-slate-950">福利</h2>
-            <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-slate-700">
-              {formatJson(job.benefits)}
-            </p>
+            <ContentList value={job.benefits} splitByComma />
           </section>
         </div>
 
