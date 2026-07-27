@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { JobAnalysisPanel } from "@/components/jobs/JobAnalysisPanel";
 import { JobForm } from "@/components/jobs/JobForm";
-import { deleteJob, getJob } from "@/lib/jobs-api";
+import { analyzeJob, deleteJob, getJob } from "@/lib/jobs-api";
+import { parseStoredJobAnalysis } from "@/types/job-analysis";
 import type { Job, JobJson } from "@/types/job";
 
 type JobDetailsProps = {
@@ -47,7 +49,9 @@ export function JobDetails({ id, initialEdit = false }: JobDetailsProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(initialEdit);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
 
   async function loadJob() {
     setIsLoading(true);
@@ -121,6 +125,37 @@ export function JobDetails({ id, initialEdit = false }: JobDetailsProps) {
     }
   }
 
+  async function handleAnalyze() {
+    if (!job || isAnalyzing) {
+      return;
+    }
+
+    const hasExistingAnalysis = parseStoredJobAnalysis(job.aiAnalysis) !== null;
+
+    if (
+      hasExistingAnalysis &&
+      !window.confirm("确定重新分析这个岗位吗？现有分析结果将被替换。")
+    ) {
+      return;
+    }
+
+    setIsAnalyzing(true);
+    setAnalysisError(null);
+
+    try {
+      const result = await analyzeJob(job.id, hasExistingAnalysis);
+      setJob(result.job);
+    } catch (requestError) {
+      setAnalysisError(
+        requestError instanceof Error
+          ? requestError.message
+          : "岗位分析失败，请稍后重试",
+      );
+    } finally {
+      setIsAnalyzing(false);
+    }
+  }
+
   if (isLoading) {
     return (
       <div
@@ -151,6 +186,8 @@ export function JobDetails({ id, initialEdit = false }: JobDetailsProps) {
   if (!job) {
     return null;
   }
+
+  const analysis = parseStoredJobAnalysis(job.aiAnalysis);
 
   if (isEditing) {
     return (
@@ -314,6 +351,13 @@ export function JobDetails({ id, initialEdit = false }: JobDetailsProps) {
             </p>
           </section>
         </div>
+
+        <JobAnalysisPanel
+          analysis={analysis}
+          isAnalyzing={isAnalyzing}
+          error={analysisError}
+          onAnalyze={() => void handleAnalyze()}
+        />
 
         <section className="pt-6">
           <h2 className="text-lg font-semibold text-slate-950">备注</h2>

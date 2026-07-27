@@ -1,4 +1,5 @@
 import type { CreateJobInput, Job, UpdateJobInput } from "@/types/job";
+import type { AnalyzeJobResult } from "@/types/job-analysis";
 
 type JobsQuery = {
   status?: string;
@@ -92,6 +93,17 @@ export function updateJob(id: string, input: UpdateJobInput) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
+}
+
+export function analyzeJob(id: string, force = false) {
+  return requestJson<AnalyzeJobResult>(
+    `/api/jobs/${encodeURIComponent(id)}/analyze`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ force }),
+    },
+  );
 }
 
 export async function deleteJob(id: string) {

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { parseStoredJobAnalysis } from "@/types/job-analysis";
 import type { Job, JobPriority, JobStatus } from "@/types/job";
 
 const statusLabels: Record<JobStatus, string> = {
@@ -30,6 +31,8 @@ export function JobCard({
   isDeleting = false,
   onDelete,
 }: JobCardProps) {
+  const hasAnalysis = parseStoredJobAnalysis(job.aiAnalysis) !== null;
+
   return (
     <article className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
       <div className="flex items-start justify-between gap-4">
@@ -67,6 +70,12 @@ export function JobCard({
         <span>{job.platform || "手动添加"}</span>
         <span aria-hidden="true">·</span>
         <span>{priorityLabels[job.priority]}</span>
+        <span aria-hidden="true">·</span>
+        <span
+          className={hasAnalysis ? "text-emerald-600" : "text-amber-600"}
+        >
+          {hasAnalysis ? "已分析" : "待分析"}
+        </span>
       </div>
 
       <div className="mt-auto flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-5">

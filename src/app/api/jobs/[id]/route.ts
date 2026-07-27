@@ -17,6 +17,20 @@ function errorResponse(error: string, status: number) {
   return NextResponse.json({ success: false, error }, { status });
 }
 
+const analysisSourceFields = new Set([
+  "title",
+  "companyName",
+  "platform",
+  "location",
+  "employmentType",
+  "salaryRaw",
+  "experienceRequirement",
+  "educationRequirement",
+  "description",
+  "requirements",
+  "benefits",
+]);
+
 async function getValidatedId(context: JobRouteContext) {
   const { id } = await context.params;
 
@@ -58,9 +72,18 @@ export async function PATCH(
     const id = await getValidatedId(context);
     const body: unknown = await request.json();
     const input = parseJobUpdateInput(body);
+    const shouldInvalidateAnalysis = Object.keys(input).some((field) =>
+      analysisSourceFields.has(field),
+    );
     const [updatedJob] = await db
       .update(jobs)
-      .set({ ...input, updatedAt: new Date() })
+      .set({
+        ...input,
+        ...(shouldInvalidateAnalysis
+          ? { aiSummary: null, aiAnalysis: null }
+          : {}),
+        updatedAt: new Date(),
+      })
       .where(eq(jobs.id, id))
       .returning();
 
